@@ -13,4 +13,12 @@ function pointInPolygon(lat, lon, polygon) {
   return inside;
 }
 
-module.exports = { pointInPolygon };
+// Equirectangular distance in metres: accurate to well under 1% over a port.
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const x = (lon2 - lon1) * rad * Math.cos(((lat1 + lat2) / 2) * rad);
+  const y = (lat2 - lat1) * rad;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+
+module.exports = { pointInPolygon, distanceMeters };

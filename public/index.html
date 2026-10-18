@@ -29,16 +29,94 @@
   <main class="layout">
     <section class="map-wrap" aria-label="Vessel map">
       <div id="map"></div>
-      <div class="legend" id="legend" aria-label="Legend"></div>
+
+      <div class="search" role="search">
+        <input id="search" type="search" placeholder="Find a vessel (name or MMSI)" autocomplete="off"
+          aria-label="Find a vessel by name or MMSI" aria-controls="search-results">
+        <ul id="search-results" class="search-results" hidden></ul>
+      </div>
+
+      <div class="legend" aria-label="Legend and filters">
+        <div class="legend-title">Show</div>
+        <div class="filters" id="filters"></div>
+        <div class="legend-zones">
+          <span><i class="swatch berth"></i>Berth zone</span>
+          <span><i class="swatch anchorage"></i>Anchorage</span>
+        </div>
+      </div>
     </section>
 
-    <aside class="panel" aria-label="Port statistics">
+    <aside class="panel" aria-label="Port statistics and vessel history">
+      <div class="tabs" role="tablist" aria-label="Panel">
+        <button type="button" role="tab" id="tab-btn-stats" aria-controls="tab-stats" aria-selected="true">Port statistics</button>
+        <button type="button" role="tab" id="tab-btn-history" aria-controls="tab-history" aria-selected="false">Vessel history</button>
+      </div>
+
+      <section id="tab-history" class="tab-body" role="tabpanel" aria-labelledby="tab-btn-history" hidden>
+        <div id="history-empty" class="card">
+          <p class="empty">Click a vessel on the map and choose <strong>History</strong>, or find one with the
+            search box, to replay where it was over the last 7 days.</p>
+        </div>
+
+        <div id="history-body" hidden>
+          <div class="card">
+            <div class="history-head">
+              <div>
+                <div class="h-name" id="h-name"></div>
+                <div class="meta" id="h-meta"></div>
+              </div>
+              <button type="button" class="close" id="h-close" aria-label="Close vessel history">×</button>
+            </div>
+            <div class="segmented h-range" role="group" aria-label="History period">
+              <button type="button" data-hours="6" aria-pressed="false">6 h</button>
+              <button type="button" data-hours="24" aria-pressed="true">24 h</button>
+              <button type="button" data-hours="72" aria-pressed="false">3 days</button>
+              <button type="button" data-hours="168" aria-pressed="false">7 days</button>
+            </div>
+            <p class="meta" id="h-summary"></p>
+          </div>
+
+          <div class="card" id="h-player">
+            <h2>Position at a moment</h2>
+            <label class="h-when">
+              <span>Go to</span>
+              <input type="datetime-local" id="h-time" step="60">
+            </label>
+            <div class="h-slider">
+              <button type="button" class="play" id="h-play" aria-label="Play the track">▶</button>
+              <input type="range" id="h-slider" min="0" max="0" value="0" aria-label="Time along the track">
+            </div>
+            <dl class="pop-grid h-fix" id="h-fix"></dl>
+            <label class="h-follow"><input type="checkbox" id="h-follow" checked> Keep the map on the vessel</label>
+          </div>
+
+          <div class="card">
+            <h2>Port calls and anchorage <span class="hint">in this period</span></h2>
+            <ul class="calls" id="h-events"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-stats" class="tab-body" role="tabpanel" aria-labelledby="tab-btn-stats">
       <div class="kpis">
         <div class="kpi"><span class="kpi-value" id="k-live">–</span><span class="kpi-label">Vessels in area</span></div>
         <div class="kpi"><span class="kpi-value" id="k-port">–</span><span class="kpi-label">In port now</span></div>
+        <div class="kpi"><span class="kpi-value" id="k-anchor">–</span><span class="kpi-label">At anchor now</span></div>
         <div class="kpi"><span class="kpi-value" id="k-arr">–</span><span class="kpi-label">Arrivals · 24h</span></div>
         <div class="kpi"><span class="kpi-value" id="k-dep">–</span><span class="kpi-label">Departures · 24h</span></div>
+        <div class="kpi"><span class="kpi-value" id="k-wait">–</span><span class="kpi-label">Avg anchor wait · 7d</span></div>
       </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Arrivals</h2>
+          <div class="segmented" role="group" aria-label="Arrivals period">
+            <button type="button" data-chart="hour" aria-pressed="true">24 hours</button>
+            <button type="button" data-chart="day" aria-pressed="false">7 days</button>
+          </div>
+        </div>
+        <div id="arrivals-chart" class="chart"></div>
+      </section>
 
       <section class="card">
         <h2>Vessels in area by type</h2>
@@ -46,23 +124,46 @@
       </section>
 
       <section class="card">
-        <h2>Average time in port <span class="hint">last 7 days</span></h2>
+        <div class="card-head">
+          <h2>Average time in port <span class="hint">7 days</span></h2>
+          <div class="segmented" role="group" aria-label="Group time in port by">
+            <button type="button" data-dwell="category" aria-pressed="true">Type</button>
+            <button type="button" data-dwell="terminal" aria-pressed="false">Terminal</button>
+          </div>
+        </div>
         <table class="table" id="dwell">
-          <thead><tr><th>Type</th><th class="num">Calls</th><th class="num">Avg stay</th></tr></thead>
+          <thead><tr><th id="dwell-key">Type</th><th class="num">Calls</th><th class="num">Avg stay</th></tr></thead>
           <tbody></tbody>
         </table>
       </section>
 
       <section class="card">
-        <h2>Recent port calls</h2>
+        <h2>Anchorage</h2>
+        <ul class="calls" id="anchored"></ul>
+        <h3>Wait at anchor before berthing <span class="hint">last 7 days</span></h3>
+        <table class="table" id="wait">
+          <thead><tr><th>Type</th><th class="num">Calls</th><th class="num">Avg wait</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Recent port calls</h2>
+          <a class="button" href="/api/port-calls.csv?days=7" download>Export CSV</a>
+        </div>
         <ul class="calls" id="calls"></ul>
       </section>
 
       <p class="footnote">
-        Port calls count vessels that stop inside the outlined port area; tugs, pilots and
-        small craft are left out of the statistics. Data: AIS via
-        <a href="https://aisstream.io" target="_blank" rel="noopener">AISStream.io</a>.
+        A port call starts when a vessel slows down inside a berth zone (within 200 m of the quays),
+        a few minutes before it ties up, and ends when it leaves the port. Waits count time at
+        anchor off Piraeus in the 12 hours before a call. Tugs, pilots and small craft are left
+        out of the statistics. Data: AIS via
+        <a href="https://aisstream.io" target="_blank" rel="noopener">AISStream.io</a>; quay
+        outlines from OpenStreetMap.
       </p>
+      </section>
     </aside>
   </main>
 

@@ -7,11 +7,17 @@ const { normalize } = require('./ais');
 const GAP_MS = 30 * 60000;
 
 /**
- * Wires a raw AIS message through normalisation, storage and port-call
- * detection. Returns the normalised record (or null if it was dropped).
+ * Wires a raw AIS message through normalisation, storage, anchorage and
+ * port-call detection. Returns the normalised record (or null if it was
+ * dropped).
  */
-function createPipeline({ store, detector, config, now = () => new Date() }) {
+function createPipeline({ store, detector, anchorage = null, config, now = () => new Date() }) {
   const counters = { received: 0, stored: 0, dropped: 0, events: 0 };
+
+  function save(event) {
+    store.saveEvent(event);
+    counters.events += 1;
+  }
 
   function handle(raw) {
     counters.received += 1;
@@ -26,11 +32,16 @@ function createPipeline({ store, detector, config, now = () => new Date() }) {
       const prev = store.lastSeen(rec.mmsi);
       const newlySeen = !prev || Date.parse(rec.time) - Date.parse(prev) > GAP_MS;
       store.savePosition(rec, config.trackIntervalSec);
-      const event = detector.update(rec);
+
+      const anchorEvent = anchorage ? anchorage.update(rec) : null;
+      if (anchorEvent) save(anchorEvent);
+
+      const event = detector.update(rec, { newlySeen });
       if (event) {
-        if (event.type === 'arrival') event.arrivalKnown = !newlySeen;
-        store.saveEvent(event);
-        counters.events += 1;
+        if (event.type === 'arrival') {
+          event.anchorWaitMin = store.anchorWaitBefore(rec.mmsi, event.time, config.anchorLinkHours || 12);
+        }
+        save(event);
       }
     }
     counters.stored += 1;
