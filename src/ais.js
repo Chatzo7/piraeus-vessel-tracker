@@ -70,8 +70,9 @@ function meta(raw) {
 
 /**
  * Turns one raw AISStream message into
- *   { kind: 'position', mmsi, name, lat, lon, sog, cog, heading, navStatus, time }
- *   { kind: 'static', mmsi, name, imo, callSign, shipType, category, destination, length }
+ *   { kind: 'position', mmsi, name, lat, lon, sog, cog, heading, navStatus, aisClass, time }
+ *   { kind: 'static', mmsi, name, imo, callSign, shipType, category, destination, length, aisClass }
+ * aisClass is 'A' (ships required to carry AIS) or 'B' (mostly yachts and small craft).
  * or null when the message is not usable.
  */
 function normalize(raw, now = new Date()) {
@@ -100,6 +101,7 @@ function normalize(raw, now = new Date()) {
       cog: Number.isFinite(cog) && cog < 360 ? cog : null,
       heading: Number.isFinite(heading) && heading < 360 ? heading : null,
       navStatus: Number.isInteger(p.NavigationalStatus) ? p.NavigationalStatus : null,
+      aisClass: type === 'PositionReport' ? 'A' : 'B',
       time,
     };
   }
@@ -120,6 +122,7 @@ function normalize(raw, now = new Date()) {
       category: shipCategory(s.Type),
       destination: cleanText(s.Destination),
       length: Number.isFinite(length) && length > 0 ? length : null,
+      aisClass: 'A',
       time,
     };
   }
@@ -133,7 +136,7 @@ function normalize(raw, now = new Date()) {
     const b = s.ReportB || {};
     const empty = {
       kind: 'static', mmsi: m.mmsi, name: m.name, imo: null, callSign: null, shipType: null,
-      category: 'Unknown', destination: null, length: null, time,
+      category: 'Unknown', destination: null, length: null, aisClass: 'B', time,
     };
     if (a.Valid) {
       return { ...empty, name: cleanText(a.Name) || m.name };

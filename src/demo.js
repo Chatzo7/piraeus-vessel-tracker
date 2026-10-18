@@ -7,14 +7,15 @@ const P = {
   centralBerth: [37.9418, 23.6372],
   cruiseBerth: [37.9375, 23.6255],
   roroBerth: [37.9445, 23.6405],
-  centralMouth: [37.9295, 23.6175],
+  centralMouth: [37.9378, 23.6205],
   offPiraeus: [37.913, 23.6],
-  ctBerth: [37.9515, 23.5785],
+  ctBerth: [37.9545, 23.5835],
   ctBerth2: [37.9538, 23.5848],
   tugBase: [37.9488, 23.5905],
   southHold: [37.66, 23.715],
   ctApproach: [37.932, 23.566],
   anchorage: [37.902, 23.552],
+  outerAnchorage: [37.915, 23.585],
   aeginaApproach: [37.752, 23.438],
   aeginaBerth: [37.7468, 23.4282],
   southExit: [37.6, 23.66],
@@ -34,10 +35,12 @@ const FLEET = [
     plan: [['wait', 25, 'centralBerth'], ['go', 27, 'centralMouth', 'offPiraeus', 'aeginaApproach', 'aeginaBerth'],
       ['wait', 25, 'aeginaBerth'], ['go', 27, 'aeginaApproach', 'offPiraeus', 'centralMouth', 'centralBerth']] },
   { mmsi: 999000004, name: 'MEDITERRANEAN LINK', type: 71, length: 300, phase: 0,
-    plan: [['go', 14, 'southExit', 'offPiraeus', 'ctApproach', 'ctBerth'], ['wait', 600, 'ctBerth'],
+    plan: [['go', 14, 'southExit', 'offPiraeus', 'outerAnchorage'], ['wait', 90, 'outerAnchorage'],
+      ['go', 8, 'ctApproach', 'ctBerth'], ['wait', 600, 'ctBerth'],
       ['go', 12, 'ctApproach', 'offPiraeus', 'southExit'], ['wait', 300, 'southExit']] },
   { mmsi: 999000005, name: 'IONIAN TRADER', type: 70, length: 220, phase: 700,
-    plan: [['go', 13, 'westExit', 'anchorage', 'ctApproach', 'ctBerth2'], ['wait', 480, 'ctBerth2'],
+    plan: [['go', 13, 'westExit', 'anchorage'], ['wait', 200, 'anchorage'],
+      ['go', 8, 'ctApproach', 'ctBerth2'], ['wait', 480, 'ctBerth2'],
       ['go', 12, 'ctApproach', 'anchorage', 'westExit'], ['wait', 400, 'westExit']] },
   { mmsi: 999000006, name: 'HELLAS ENERGY', type: 80, length: 183, phase: 0,
     plan: [['wait', 1440, 'anchorage']] },
@@ -103,8 +106,8 @@ function stateAt(vessel, date) {
     if (t <= seg.minutes) {
       if (seg.at) {
         const wobble = Math.sin(date.getTime() / 97000 + vessel.mmsi) * 0.00004;
-        const anchored = seg.at === P.anchorage || seg.at === P.southExit || seg.at === P.westExit || seg.at === P.southHold ||
-          seg.at === P.salaminaFishing;
+        const anchored = [P.anchorage, P.outerAnchorage, P.southExit, P.westExit, P.southHold,
+          P.salaminaFishing].includes(seg.at);
         return { lat: seg.at[0] + wobble, lon: seg.at[1] + wobble, sog: 0.1, cog: 0,
           navStatus: anchored ? 1 : 5 };
       }
@@ -174,7 +177,10 @@ function startDemo({ onMessage, historyHours = 24, tickMs = 5000, log = console 
     tick += 1;
   }, tickMs);
 
-  return { stop: () => clearInterval(timer) };
+  return {
+    stop: () => clearInterval(timer),
+    status: () => ({ connected: true, lastMessageAt: new Date().toISOString(), reconnects: 0 }),
+  };
 }
 
 module.exports = { startDemo, FLEET, stateAt, positionMessage, distanceNm, PLACES: P };

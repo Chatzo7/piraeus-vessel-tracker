@@ -31,6 +31,9 @@ az webapp config set --name <your-app-name> --resource-group rg-vessel-tracker \
 ```
 
 `/home` is persistent storage on App Service, so the database survives restarts and redeploys.
+It is a network file share, though, and SQLite's file locking is not reliable on network shares:
+fine for a demo, but for a long-running live deployment prefer a small VM with a local disk, or
+move storage to a database server.
 App Service sets `PORT` automatically; the app reads it.
 
 To run the public demo instead of live data, set `DEMO=1` and leave out the API key.
