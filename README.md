@@ -125,6 +125,6 @@ operational use.
 
 ## License
 
-MIT. Leaflet is included under its BSD 2-Clause licence (`public/vendor/leaflet/LICENSE`).
+MIT. Leaflet is included under its BSD 2-Clause License (`public/vendor/leaflet/LICENSE`).
 The quay outlines in `src/zones.js` are derived from OpenStreetMap data, © OpenStreetMap
 contributors, available under the [Open Database Licence](https://www.openstreetmap.org/copyright).
